@@ -1,0 +1,95 @@
+*{box-sizing:border-box}
+html{background:#fff;color:#333;font:16px/1.6 "Segoe UI","Microsoft YaHei",Arial,sans-serif}
+body{max-width:940px;margin:0 auto;padding:14px 20px 28px}
+h1,h2,h3,h4{font-weight:600}
+p{margin:1em 0}
+.guide h1,.done h1{font-size:24px;color:#111;line-height:1.6;margin:5px 0 20px;padding-bottom:8px;border-bottom:1px solid #eee}
+.guide ul{padding-left:20px;margin:1em 0}
+.guide li{margin-bottom:12px}
+.guide strong,.result strong{font-weight:700}
+.result{padding:32px;border:1px solid #ddd;border-radius:8px;background:#fcfcfc}
+.result h3{font-size:1.17em;color:#282828;margin:1.12em 0 1.18em}
+.result h4{margin:1.33em 0 1em}
+audio{display:block;width:100%;margin:21px 0 23px}
+.prompt{font-weight:500;background:#e7f3f7;color:#2c3e50;border-left:4px solid #007bff;border-radius:4px;box-shadow:0 1px 4px #007bff15;padding:15px 20px;margin:16px 0 18px;overflow-wrap:anywhere}
+.prompt small{display:block;font-weight:400;color:#465967;margin-top:4px;font-size:14px}
+.edited{border-top:2px dashed #ccc;margin-top:31px;padding-top:32px}
+.edited h4{margin:0 0 12px}
+.edited audio{margin:14px 0 0}
+.ratings{margin-top:32px}
+.question{margin:0 0 24px;background:#f9f9f9;border-radius:6px;border-left:3px solid #007bff;padding:16px;color:#111}
+.question:last-child{margin-bottom:0}
+.question p{font-size:16.5px;line-height:1.55;font-weight:500;margin:16px 0 13px}
+.question .hint{font-size:.91rem;font-style:italic;color:#555;border-left:2px solid #d7d7d7;padding-left:14px;margin:0 0 18px}
+.choices{display:flex;justify-content:center;gap:64px;margin:0 0 8px;color:#444;font-size:.92rem}
+@media(min-width:940px){html[lang=en] #hintCON{letter-spacing:-.032em}}
+.choices label{display:flex;flex-direction:column;align-items:center;cursor:pointer;gap:5px;text-align:center}
+input[type=radio]{width:16px;height:16px;margin:0;accent-color:#007bff;cursor:pointer}
+.choices label:hover,.choices label:has(input:checked){color:#005fbe}
+button,select{font-family:inherit;font-size:15px;line-height:1.4;cursor:pointer;border-radius:4px;color:#333;border:1px solid #ccc;background:#fff;padding:8px 16px}
+button:not(:disabled):hover,select:hover{border-color:#007bff;color:#0065cb}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:#0879e5;color:white;border-color:#0879e5}
+button.primary:hover{background:#0067c9;color:white}
+button.link,footer button{padding:2px 0;color:#1366af;border:none;background:none;font-size:14px}
+button.link:hover,footer button:hover{text-decoration:underline}
+button:focus-visible,select:focus-visible,input:focus-visible,audio:focus-visible,summary:focus-visible{outline:2px solid #1678d9;outline-offset:4px}
+.actions,footer,.missing,.navline{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.actions{justify-content:space-between;margin:16px 0 0}
+.actions .primary{margin-left:auto}
+.note,footer,#storage,details,.status,.navline{color:#555;font-size:14px}
+.note{border-top:1px solid #eee;padding-top:16px;margin:20px 0 0}
+footer{margin:19px 0 0;border-top:1px solid #eee;padding-top:13px}
+footer span{margin-right:auto}
+.navline{justify-content:space-between;margin-top:17px}
+.status{margin:12px 0 0}
+details{margin:16px 0}
+summary{cursor:pointer;width:fit-content}
+.missing{margin:10px 0}
+.missing label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.error,#storage,.invalid p{color:#ae2828}
+.invalid{border-left-color:#ae2828}
+#storage{margin:12px 0}
+.done{margin-top:24px}
+dialog{color:#333;border:1px solid #ccc;border-radius:6px;width:min(920px,94vw);padding:20px 28px}
+dialog::backdrop{background:#0004}
+@media(max-width:760px){
+body{padding:12px}.result{padding:18px}.result h3{margin-top:.4em}.prompt{padding:12px 14px}
+.question{padding:13px 12px}.question p{margin-top:8px}
+.choices{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-bottom:4px;font-size:13px}
+.choices label{min-width:0;justify-content:space-between;gap:7px}
+.choices input[type=radio]{width:18px;height:18px}.guide li{margin-bottom:10px}
+.edited{margin-top:24px;padding-top:22px}.navline,.actions,footer{gap:10px}
+}
+@media(max-width:530px){
+html{font-size:15px}.result{padding:14px}.question{margin-bottom:16px;padding:12px 8px}
+.question p{font-size:15px}.question .hint{padding-left:9px}
+.ratings{margin:24px -6px 0}.choices label span{display:block}
+.choices label{font-size:12px}.choices label:last-child{letter-spacing:-.03em}
+button,select{font-size:14px;padding:8px 10px}
+.actions .status{order:-1;width:100%}.missing{flex-direction:column;align-items:flex-start}
+dialog{padding:16px}.navline select{max-width:100%}
+}
+@media(max-width:360px){body{padding:8px}.result{padding:11px}.choices label{font-size:11px}}
+
+
+.position,.editpos{font-size:14px;color:#626970;float:right}
+.position{margin-top:24px}
+.editpos{margin-top:2px}
+.switch,.filetools{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.filetools{margin-top:16px;gap:8px 22px;font-size:14px;color:#555}
+.filetools span{flex-basis:100%}
+.filetools span:empty{display:none}
+.navline select{padding:7px 9px;font-size:14px}
+.navline #count{font-variant-numeric:tabular-nums}
+.result h4{clear:both}
+.edited h4{clear:none}
+@media(max-width:530px){
+  .position{margin:9px 0 14px 0;float:none}
+  .position,.editpos,#count{font-size:13px}
+  .switch{gap:6px}.navline select{padding:7px 5px;font-size:13px}
+  .actions button{padding:9px 8px;font-size:13px}
+  .actions .link{padding-left:1px;padding-right:1px}
+  .actions{gap:8px}
+}
+
