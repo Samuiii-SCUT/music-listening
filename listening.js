@@ -82,7 +82,7 @@ function detach(){
   pauseAll();
   for(const p of tracks){
     p.capture();
-    p.onplay=p.onpause=p.onended=p.onerror=p.onloadedmetadata=p.onvolumechange=null;
+    p.onplay=p.onpause=p.onended=p.ontimeupdate=p.onerror=p.onloadedmetadata=p.onvolumechange=null;
     p.removeAttribute('src');
     p.load();
   }
@@ -115,7 +115,7 @@ function instructions(){
    <li><strong>阅读“目标描述”</strong>，了解音乐需要变成什么样。例如，“一段音色明亮的长笛演奏”。</li>
    <li><strong>再听“编辑结果”</strong>，这是计算机尝试按要求编辑后的音乐。请你判断编辑效果如何。</li>
    </ul>
-   <p><strong>听评提示</strong>　不同版本听起来可能很相似，这是正常的。请相信自己的听感，独立评价每个结果。</p>
+   <p><strong>听评提示</strong>　听到足以判断时就可以继续，无需等音频播完。不同版本听起来可能很相似，这是正常的。请相信自己的听感，独立评价每个结果。</p>
    <p><strong>请佩戴耳机</strong>，以获得更好的聆听体验。答案没有对错，我们重视你的真实感受。谢谢你的帮助！</p>`,
    `<h1 id="modalTitle">Instructions</h1>
    <p>Welcome! In this listening test, you'll help us evaluate some edited music clips. Your evaluation will be of great help to us.</p>
@@ -126,7 +126,7 @@ function instructions(){
    <li><strong>You'll see a "Target Prompt"</strong> — a description of how we want to change the music (e.g., "A recording of bright flute").</li>
    <li><strong>Then, you'll hear an "Edited Result"</strong> — this is the computer's attempt to apply that change. Your task is to judge how well it worked.</li>
    </ul>
-   <p><strong>What to expect:</strong> You may hear very similar audio clips across different results. This is normal and expected. Please trust your intuition and rate each result based on what you hear.</p>
+   <p><strong>Listening tips</strong> You may move on as soon as you can judge a clip. You may hear very similar audio clips across different results. This is normal and expected. Please trust your intuition and rate each result based on what you hear.</p>
    <p><strong>Please use headphones</strong> for the best listening experience. There are no right or wrong answers—we value your honest opinion. Thank you for your help!</p>`);
 }
 function showDialog(reset){
@@ -184,8 +184,8 @@ function bindFiles(){
 }
 function intro(){
   $('screen').innerHTML=`<section class="guide">${instructions()}
-    <div class="note">${t('分 3 轮完成，每轮 6 题，每题 9 个编辑结果。请保持音量一致，可重复播放。每轮结束后请休息。进度保存在当前浏览器。请用同一链接继续，换网站前请先下载进度备份。完成全部 162 个结果后，点击“完成并提交”，系统会收集随机编号、呈现顺序和评分。不需要填写姓名或邮箱。',
-    'Complete 3 rounds of 6 tasks, with 9 edited results per task. Keep the volume steady. You may replay any clip. Take a break between rounds. Progress is saved in this browser for this site. Use the same link to resume. After all 162 results, choose “Finish & submit” to send your random ID, presentation order and ratings. No name or email is required.')}</div>
+    <div class="note">${t('分 3 轮完成，每轮 6 题，每题 9 个编辑结果。每题的原曲和各个编辑结果都要播放。听到足以判断时即可评分并继续，无需听满 10 秒。请保持音量一致，可随时重听。每轮结束后请休息。进度保存在当前浏览器。请用同一链接继续，换网站前请先下载进度备份。完成全部 162 个结果后，点击“完成并提交”，系统会收集随机编号、呈现顺序和评分。不需要填写姓名或邮箱。',
+    'Complete 3 rounds of 6 tasks, with 9 edited results per task. Play the source and each edited result. Once you can judge a clip, you can rate it and move on without waiting for all 10 seconds. Keep the volume steady and replay as needed. Take a break between rounds. Progress is saved in this browser for this site. Use the same link to resume. After all 162 results, choose “Finish & submit” to send your random ID, presentation order and ratings. No name or email is required.')}</div>
     <div class="actions">${state.started?`<button class="link" id="reset">${t('重新开始','Start over')}</button> <span>${total()} / 162 ${t('已完成','completed')}</span>`:''}
     <button class="primary" id="start">${state.started?t('继续第 '+rnd(state.q)+' 轮','Resume round '+rnd(state.q)):t('开始第 1 轮','Start round 1')}</button></div>
     ${backupPanel()}
@@ -217,24 +217,20 @@ function rest(){
 function wire(id,a){
   const p=$(id),token=current(a);
   tracks.push(p);
-  // Union played intervals across revisits. Skipping to the end gives no listening credit.
-  const memory=playback.get(token)||{time:0,ranges:[]};
+  const memory=playback.get(token)||{time:0};
   playback.set(token,memory);
   p.capture=()=>{
     if(!p.duration)return;
     memory.time=p.ended?0:p.currentTime;
     if(state.heard[token])return;
-    const ranges=memory.ranges.slice();
-    for(let i=0;i<p.played.length;i++)ranges.push([p.played.start(i),p.played.end(i)]);
-    const union=[];
-    for(const [x,y] of ranges.sort((a,b)=>a[0]-b[0])){
-      const last=union.at(-1);
-      if(last && last[1]>=x)last[1]=Math.max(y,last[1]);
-      else union.push([x,y]);
-    }
-    memory.ranges=union;
-    if(union.reduce((s,r)=>s+r[1]-r[0],0)>=p.duration-.08){
-      state.heard[token]=true;save();update();
+    // A real played interval counts. Seeking or loading metadata alone does not.
+    const played=p.played;
+    for(let i=0;i<played.length;i++){
+      if(played.end(i)>played.start(i)){
+        state.heard[token]=true;
+        save();update();
+        return;
+      }
     }
   };
   p.onloadedmetadata=()=>{if(memory.time>0&&memory.time<p.duration-.02)p.currentTime=memory.time};
@@ -245,7 +241,7 @@ function wire(id,a){
     for(const other of tracks)if(other!==p)other.volume=state.volume;
   };
   p.onplay=()=>pauseAll(p);
-  p.onpause=p.onended=p.capture;
+  p.ontimeupdate=p.onpause=p.onended=p.capture;
   p.onerror=()=>message(t('音频加载失败。请检查网络并刷新页面。','Audio failed to load. Check your connection and reload.'),true);
   p.src='./audio/'+token+'.wav';
 }
@@ -333,8 +329,8 @@ function update(){
   $('next').textContent=n===TOTAL?t('完成并提交','Finish & submit'):
       pos<0?t('完成本轮','Finish round'):
       Math.floor(pos/SLOTS)===state.q?t('下一个结果','Next result'):t('下一题','Next task');
-  message(!state.heard[current(-1)]?t('请听完原曲。','Please listen to the full source clip.'):
-          !state.heard[current()]?t('请听完当前编辑结果。','Please listen to the full edited result.'):
+  message(!state.heard[current(-1)]?t('请先播放原曲，听到能判断即可。','Play the source until you can judge it.'):
+          !state.heard[current()]?t('请播放当前编辑结果，听到能判断即可。','Play the edited result until you can judge it.'):
           !filled(state.q,state.a)?t('请完成三项评分。','Please answer all three questions.'):t('已完成本次评分。','All three questions answered.'));
 }
 function move(pos,focusEdit=false){
@@ -360,7 +356,7 @@ function advance(){
   for(const p of tracks)p.capture();
   if(!state.heard[current(-1)] || !state.heard[current()]){
     const source=!state.heard[current(-1)];
-    message(t('请完整播放'+(source?'原曲。':'当前编辑结果。'),'Play the entire '+(source?'source clip.':'edited result.')),true);
+    message(source?t('请先播放原曲。','Please play the source clip first.'):t('请先播放当前编辑结果。','Please play the edited result first.'),true);
     const p=$(source?'source':'edit');
     if(p.ended)p.currentTime=0;
     p.focus();p.scrollIntoView({block:'center'});
