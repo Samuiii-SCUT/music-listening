@@ -67,7 +67,7 @@ const nDone=q=>seq(SLOTS).filter(a=>ready(q,a)).length;
 const roundDone=r=>seq(PER_ROUND).reduce((n,i)=>n+nDone((r-1)*PER_ROUND+i),0);
 const total=()=>seq(ROUNDS).reduce((n,i)=>n+roundDone(i+1),0);
 function save(){
-  scheduleSync();
+  updateExport();
   if(state.started&&canSave){
     try{localStorage.setItem(key,JSON.stringify(state))}catch{canSave=false}
   }
@@ -100,7 +100,7 @@ function render(){
   else if(view==='task')task();
   else if(view==='done'||view==='stopped')finish();
   else rest();
-  syncControls();
+  exportControls();
   save();
 }
 function openView(next){
@@ -157,7 +157,7 @@ function download(name,type,body){
 }
 function backupPanel(){
   return `<div class="filetools">
-    ${state.started?`<button class="link" id="backup">${t('下载进度备份','Download progress backup')}</button>`:''}
+    ${state.started?`<button class="link" id="backup">${t('备份进度 JSON（供恢复用）','Back up progress (JSON)')}</button>`:''}
     <button class="link" id="import">${t('从备份恢复','Restore progress')}</button>
     <input type="file" id="file" accept=".json" hidden>
     <span role="status" id="transfer"></span>
@@ -175,9 +175,9 @@ function bindFiles(){
     try{
       if(file.size>100000)throw Error();
       const s=JSON.parse(await file.text());
-      if(!valid(s)||s.phase==='done')throw Error();
+      if(!valid(s))throw Error();
       if(state.started&&!confirm(t('恢复备份将替换当前进度。继续吗？','Replace your current progress with this backup?')))return;
-      detach();playback.clear();state=s;state.syncEnabled=false;openView(s.phase==='playing'?'intro':s.phase);
+      detach();playback.clear();state=s;openView(s.phase==='playing'?'intro':s.phase);
       if($('transfer'))$('transfer').textContent=t('进度已恢复。','Progress restored.');
     }catch{
       if($('transfer'))$('transfer').textContent=t('请选择本版问卷下载的进度 JSON。','Please select a progress JSON from this study.');
@@ -186,14 +186,14 @@ function bindFiles(){
 }
 function intro(){
   $('screen').innerHTML=`<section class="guide">${instructions()}
-    <div class="note">${t('最多 3 轮，每轮 6 题，每题 9 个编辑结果。每题的原曲和各个编辑结果都要播放。听到足以判断时即可评分并继续，无需听满 10 秒。请保持音量一致，可随时重听。每轮结束后请休息。进度保存在当前浏览器。请用同一链接继续，换网站前请先下载进度备份。开始或继续后，每个听过且评完三项的结果都会自动提交，包括已有进度中的结果。只收集随机编号、呈现顺序和评分。可以随时结束。不需要填写姓名或邮箱。',
-    'Rate up to 3 rounds of 6 tasks, with 9 edited results per task. Play the source and each edited result. Once you can judge a clip, you can rate it and move on without waiting for all 10 seconds. Keep the volume steady and replay as needed. Take a break between rounds. Progress is saved in this browser for this site. Use the same link to resume. Starting or resuming sends completed ratings automatically, including previous progress. Only your random ID, presentation order and ratings are collected. You can finish at any time. No name or email is required.')}</div>
+    <div class="note">${t('最多 3 轮，每轮 6 题，每题 9 个编辑结果。每题的原曲和各个编辑结果都要播放。听到足以判断时即可评分并继续，无需听满 10 秒。请保持音量一致，可随时重听。每轮结束后请休息。进度保存在当前浏览器。请用同一链接继续，换网站前请先下载进度备份。可随时结束，下载评分 CSV 并私发给邀请人。评分不会自动上传。不需要填写姓名或邮箱。',
+    'Rate up to 3 rounds of 6 tasks, with 9 edited results per task. Play the source and each edited result. Once you can judge a clip, you can rate it and move on without waiting for all 10 seconds. Keep the volume steady and replay as needed. Take a break between rounds. Progress is saved in this browser for this site. Use the same link to resume. Finish at any time and send the downloaded CSV to the organizer. Ratings are not uploaded automatically. No name or email is required.')}</div>
     <div class="actions">${state.started?`<button class="link" id="reset">${t('重新开始','Start over')}</button> <span>${total()} / 162 ${t('已完成','completed')}</span>`:''}
     <button class="primary" id="start">${state.started?t('继续第 '+rnd(state.q)+' 轮','Resume round '+rnd(state.q)):t('开始第 1 轮','Start round 1')}</button></div>
     ${backupPanel()}
   </section>`;
   if(state.started)$('reset').hidden=true;
-  $('start').onclick=()=>{state.started=true;state.syncEnabled=true;openView('task')};
+  $('start').onclick=()=>{state.started=true;openView('task')};
   bindFiles();
 }
 function rest(){
@@ -208,9 +208,8 @@ function rest(){
     <button class="primary" id="continue">${done?t('开始第 '+(r+1)+' 轮','Start round '+(r+1)):t('继续评测','Resume')}</button></div>
     ${backupPanel()}</section>`;
   bindFiles();
-  $('review').onclick=()=>{state.syncEnabled=true;state.phase='playing';move((rnd(state.q)-1)*PER_SET)};
+  $('review').onclick=()=>{state.phase='playing';move((rnd(state.q)-1)*PER_SET)};
   $('continue').onclick=()=>{
-    state.syncEnabled=true;
     if(done){
       state.q=state.unlocked*PER_ROUND;state.a=0;state.unlocked++;state.phase='playing';
     }
@@ -329,7 +328,7 @@ function update(){
     $('slot').add(new Option(name,String(a),false,a===state.a));
   }
   const pos=nextPosition();
-  $('next').textContent=n===TOTAL?t('结束评测','Finish'):
+  $('next').textContent=n===TOTAL?t('结束并下载 CSV','Finish & download CSV'):
       pos<0?t('完成本轮','Finish round'):
       Math.floor(pos/SLOTS)===state.q?t('下一个结果','Next result'):t('下一题','Next task');
   message(!state.heard[current(-1)]?t('请先播放原曲，听到能判断即可。','Play the source until you can judge it.'):
@@ -378,130 +377,79 @@ function advance(){
   // The review button should return to the just-completed round.
   detach();state.q=state.unlocked*PER_ROUND-1;state.a=SLOTS-1;
   openView(state.phase);
+  if(state.phase==='done')exportRatings();
 }
-// A snapshot keeps the 162 display positions. Empty positions are never scored.
-let waiting=false, busy=false, failure=0, retryTimer, flightTicket=null;
-let observed='', confirmed='', currentOwner=null, pending=null;
-function rowsForUpload(){
-  return state.order.flatMap(({i,slots},q)=>slots.map((slot,a)=>ready(q,a)?[
-    tasks[i].code,slot,...dims.map(d=>scores(q,a)[d])
-  ]:null));
-}
-function backupRatings(){
-  if(!total()||!valid(state))return;
+// Export complete, played results in their original display order, including gaps.
+function csvData(){
+  if(!total()||!valid(state))return null;
   const rows=['anonymous_id,form,version,round,question,candidate,task_order,display_slot,REL,CON,OMQ'];
-  rowsForUpload().forEach((row,i)=>{
-    if(!row)return;
-    const [question,alias,...values]=row;
-    rows.push([state.id,study.form,study.version,1+Math.floor(i/PER_SET),question,alias,1+Math.floor(i/SLOTS),i%9+1,...values].join(','));
-  });
-  download('ratings-full180-'+state.id+'.csv','text/csv;charset=utf-8',rows.join('\r\n')+'\r\n');
+  state.order.forEach(({i,slots},q)=>slots.forEach((alias,a)=>{
+    if(!ready(q,a))return;
+    rows.push([state.id,study.form,study.version,rnd(q),tasks[i].code,alias,q+1,a+1,
+      ...dims.map(d=>scores(q,a)[d]??'')].join(','));
+  }));
+  return {name:'ratings-full180-'+state.id+'.csv',body:rows.join('\r\n')+'\r\n'};
 }
-async function post(path,data){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000);
-  try{
-    const res=await fetch('https://listening-study-180.steelytune64.chatgpt.site/api/'+path,{method:'POST',cache:'no-store',credentials:'omit',keepalive:true,
-      headers:{'Content-Type':'application/json','X-Listening-Study':study.version},
-      body:JSON.stringify(data),signal:controller.signal});
-    if(!res.ok)throw Error(String(res.status));
-    return await res.json();
-  }finally{clearTimeout(timer)}
+function exportRatings(){
+  const data=csvData();
+  if(!data)return;
+  download(data.name,'text/csv;charset=utf-8',data.body);
+  $('csvNotice').textContent=t('请在下载列表中确认文件，并将 CSV 发给邀请人。','Check your downloads and send the CSV to the organizer.');
 }
-async function proof(s){
-  // The original random presentation order survives restoring a pre-update backup.
-  const seed=[s.id,s.version,s.order.map(x=>[x.i,x.slots])];
-  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(seed)));
-  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+function updateExport(){
+  if(!$('early'))return;
+  const n=total();
+  $('early').hidden=!n;
+  $('early').textContent=t('结束并下载评分 CSV（'+n+' 条）','Finish & download CSV ('+n+')');
+  $('fileTip').textContent=n?t('只导出已试听并完成三项评分的结果。请把下载的 CSV 发给邀请人。','Send the CSV to the organizer. Only fully rated results you played are included.'):
+    t('完成一个结果的试听和三项评分后，即可随时下载 CSV。','You can download a CSV after listening to and rating one result.');
 }
-function showSync(){
-  const box=$('syncInfo');
-  if(!box)return;
-  const n=total(), ok=state.submitted===true||(!!confirmed&&confirmed===observed);
-  const stop=view==='stopped'||view==='done';
-  const failed=failure!==0;
-  $('syncText').textContent=!n?t('每评完一个结果，三项评分会自动提交。','Each completed result is submitted automatically.'):
-    ok?t('已同步 '+n+' 个结果。'+(stop?'感谢你的参与，可以关闭页面了。':''),n+' results saved online.'+(stop?' Thank you! You can close this page.':'')):
-    !state.syncEnabled?t('已有 '+n+' 个结果。继续或提交时会同步已有评分。',n+' results ready. Resume or submit to sync these ratings.'):
-    failure===409?t('服务器已有另一份进度，未覆盖。请下载 CSV 交给邀请人。','Existing progress was preserved. Send the CSV backup to the organizer.'):
-    failed?t('同步未确认，请检查网络并重试，或下载 CSV 交给邀请人。','Sync not confirmed. Retry or send the backup CSV to the organizer.'):
-    t('正在同步 '+n+' 个结果，请等到显示“已同步”后再关闭。','Saving '+n+' results. Wait for confirmation before closing.');
-  $('syncText').classList.toggle('error',failed);
-  $('early').hidden=!n||stop;
-  $('retry').hidden=!failed||busy;
-  $('export').hidden=!n||(!stop&&!failed);
-  if($('finishTitle'))$('finishTitle').textContent=ok?t('评分已提交','Ratings received'):t('本次听评结束','End of session');
-}
-function syncControls(){
+function exportControls(){
+  if(!state.started||view==='stopped'||view==='done'||total()===TOTAL&&view==='task')return;
   const el=document.createElement('div');
-  el.id='syncInfo';el.className='filetools';
-  el.innerHTML='<span id="syncText" role="status"></span><button class="link" id="early" hidden></button><button id="retry" hidden></button><button class="link" id="export" hidden></button>';
+  el.className='filetools';
+  el.innerHTML='<button type="button" id="early" hidden></button><span id="fileTip"></span>';
   $('screen').append(el);
-  $('early').textContent=t('提交已有评分并结束','Submit current ratings & finish');
-  $('early').onclick=()=>{pauseAll();if(!total())return;state.syncEnabled=true;openView('stopped');retrySync()};
-  $('retry').textContent=t('重新同步','Try again');
-  $('retry').onclick=retrySync;
-  $('export').textContent=t('下载评分备份 CSV','Save a copy (CSV)');
-  $('export').onclick=backupRatings;
+  $('early').onclick=()=>{
+    pauseAll();
+    for(const p of tracks)p.capture();
+    if(!total())return;
+    openView('stopped');
+    exportRatings();
+  };
+  updateExport();
 }
 function finish(){
-  $('screen').innerHTML='<section class="done"><h1 id="finishTitle"></h1><p>'+t('已评价 ','Rated ')+total()+' / 162</p><p>'+t('匿名编号 ','Anonymous ID ')+state.id+'</p>'+
-    (state.phase==='done'?'':'<button id="resume">'+t('继续评测','Resume')+'</button>')+'</section>';
+  $('screen').innerHTML='<section class="done"><h1>'+t('请将评分 CSV 发给邀请人','Send your ratings CSV to the organizer')+'</h1>'+
+    '<p>'+t('已完成 '+total()+' / 162 个结果。评分保存在当前浏览器，不会自动上传。请只发送最新的一份 CSV。','You rated '+total()+' of 162 results. Your ratings stay in this browser. Send only your latest CSV file.')+'</p>'+
+    '<div class="actions"><button class="primary" id="export">'+t('下载评分 CSV','Download ratings CSV')+'</button><button id="shareFile" hidden>'+t('分享 CSV 文件','Share CSV file')+'</button>'+
+    (state.phase==='done'?'':'<button id="resume">'+t('继续评测','Resume')+'</button>')+'</div>'+
+    '<p id="csvNotice" role="status"></p><details><summary>'+t('无法下载？','Trouble downloading?')+'</summary><p>'+
+    t('请在原浏览器保存下方评分文本，或完整复制并私发给邀请人。','Select all the text below and send it privately to the organizer.')+'</p>'+
+    '<textarea id="rawCsv" rows="6" cols="28" readonly aria-label="CSV"></textarea><p><button id="copyCsv">'+t('复制评分文本','Copy ratings')+'</button></p></details></section>';
+  $('export').onclick=exportRatings;
   if($('resume'))$('resume').onclick=()=>openView(state.phase==='break'?'break':'task');
-}
-function retrySync(){
-  clearTimeout(retryTimer);failure=0;flightTicket=null;
-  scheduleSync();
-}
-function scheduleSync(){
-  if(currentOwner!==state){
-    clearTimeout(retryTimer);
-    currentOwner=state;observed=confirmed='';failure=0;pending=null;flightTicket=null;
-  }
-  if(!state.started||state.submitted===true||!state.syncEnabled||!total()){showSync();return}
-  const rows=rowsForUpload(),fingerprint=JSON.stringify(rows);
-  if(observed!==fingerprint){
-    observed=fingerprint;
-    state.revision=Math.max(Date.now(),Number.isSafeInteger(state.revision)?state.revision+1:1);
-    if(canSave)try{localStorage.setItem(key,JSON.stringify(state))}catch{canSave=false}
-    pending={s:state,rows,rev:state.revision,fingerprint};
-    failure=0;clearTimeout(retryTimer);
-  }
-  if(!busy&&!failure&&pending&&!waiting){
-    waiting=true;
-    queueMicrotask(()=>{waiting=false;sendPending()});
-  }
-  showSync();
-}
-async function sendPending(){
-  if(busy||!pending||failure)return;
-  const item=pending,{s,rows,rev,fingerprint}=item,{id}=s;
-  busy=true;showSync();
-  try{
-    const syncKey=await proof(s);
-    let tok=flightTicket;
-    if(!tok||tok.id!==id||Date.now()-tok.start>480000){
-      tok={...await post('ticket',{id}),id,start:Date.now()};
-      flightTicket=tok;
+  const data=csvData();
+  if(!data)return;
+  $('rawCsv').value=data.body;
+  $('copyCsv').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(data.body);
+      $('csvNotice').textContent=t('已复制全部评分，请私发给邀请人。','Copied. Send the text privately to the organizer.');
+    }catch{
+      $('rawCsv').focus();$('rawCsv').select();
+      $('csvNotice').textContent=t('请手动复制选中的全部文本。','Copy all the selected text manually.');
     }
-    const reply=await post('submit',{id,version:study.version,form:study.form,time:tok.time,sig:tok.sig,syncKey,rev,rows});
-    if(!reply.ok||reply.id!==id||reply.count!==rows.filter(Boolean).length)throw Error();
-    if(s===state){
-      confirmed=fingerprint;
-      if(item===pending)pending=null;
-      failure=0;
+  };
+  if(navigator.canShare&&navigator.share&&typeof File!=='undefined'){
+    const files=[new File([data.body],data.name,{type:'text/csv'})];
+    if(navigator.canShare({files})){
+      $('shareFile').hidden=false;
+      $('shareFile').onclick=async()=>{
+        try{await navigator.share({files})}
+        catch(e){if(e.name!=='AbortError')$('csvNotice').textContent=t('请改用下载或复制评分。','Download or copy your ratings instead.')}
+      };
     }
-  }catch(e){
-    if(item===pending&&state===s){
-      flightTicket=null;failure=Number(e.message)||-1;
-      if(failure!==409){clearTimeout(retryTimer);retryTimer=setTimeout(retrySync,12000)}
-    }
-  }finally{
-    busy=false;
-    if(!failure&&pending)sendPending();
-    showSync();
   }
 }
-window.addEventListener('online',retrySync);
-window.addEventListener('pageshow',()=>{if(failure&&failure!==409)retrySync()});
-if(state.phase==='done'&&!state.submitted)state.syncEnabled=true;
 render();
